@@ -23,9 +23,9 @@
 //!    wrap it: `SELECT * FROM (<statement>) AS t LIMIT n+1 OFFSET m`. Without
 //!    this, page 2 of such a query would repeat page 1.
 //!
-//! `None` means the statement cannot be rewritten safely (an unterminated
-//! string or comment, or several statements); the caller then caps the rows on
-//! its own side instead of changing the SQL.
+//! `None` means the statement cannot be rewritten safely (for example, a
+//! data-modifying CTE that needs to stay at the top level); the caller then
+//! caps the rows on its own side instead of changing the SQL.
 
 use crate::sqlscan::{scan, Kind, Token};
 
@@ -162,6 +162,10 @@ pub fn build_paginated_query(query: &str, page_size: u32, page: u32) -> Option<S
 pub fn wrap_paginated_query(query: &str, page_size: u32, page: u32) -> Option<String> {
     let (code, end) = code_tokens(query)?;
     if end == 0 {
+        return None;
+    }
+    // CockroachDB only accepts data-modifying CTEs at the top level.
+    if crate::sqlkind::with_ctes_require_top_level(query) {
         return None;
     }
     let inner = &query[..code[end - 1].end];

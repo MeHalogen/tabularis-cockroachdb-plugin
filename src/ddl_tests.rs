@@ -229,6 +229,20 @@ fn create_table_turns_auto_increment_integers_into_serials_of_the_right_width() 
 }
 
 #[test]
+fn explicit_sequence_default_takes_precedence_over_serial() {
+    for ty in ["INT8", "SERIAL"] {
+        let mut id = pk(col("id", ty));
+        id.is_auto_increment = true;
+        id.default_value = Some("nextval('s.sequence')".into());
+        let sql = build_create_table("s", "t", &[id]).unwrap();
+        assert!(
+            sql[0].contains("\"id\" INT8 NOT NULL DEFAULT nextval('s.sequence')"),
+            "{sql:?}"
+        );
+    }
+}
+
+#[test]
 fn an_auto_generated_non_integer_keeps_its_declared_default() {
     // get_columns reports a gen_random_uuid() column as auto-increment; that must not become a serial.
     let mut id = pk(col("id", "UUID"));
@@ -391,6 +405,33 @@ fn alter_column_with_no_change_is_reported() {
     let mut other = c.clone();
     other.data_type = " int8 ".into();
     assert!(build_alter_column("s", "t", &c, &other).is_err());
+}
+
+#[test]
+fn alter_column_respects_quoted_type_identifier_contents() {
+    let old = col("v", r#"app."Mood""#);
+    let new = col("v", r#"APP . "mood""#);
+    let sql = build_alter_column("s", "t", &old, &new).unwrap();
+    assert!(
+        sql[0].contains(r#"USING "v"::STRING::APP . "mood""#),
+        "{sql:?}"
+    );
+    assert_eq!(
+        err(build_alter_column(
+            "s",
+            "t",
+            &old,
+            &col("v", r#"APP . "Mood""#)
+        )),
+        "No changes detected"
+    );
+    assert!(build_alter_column(
+        "s",
+        "t",
+        &col("v", r#""two  spaces""#),
+        &col("v", r#""two spaces""#)
+    )
+    .is_ok());
 }
 
 #[test]

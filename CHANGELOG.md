@@ -14,6 +14,8 @@ release workflow publishes that section as the GitHub release notes.
 - Put the `BC` era after the time and zone of `TIMESTAMP` and `TIMESTAMPTZ`
   values before the common era, instead of inside the date-time separator
   (`0001-01-01T00:00:00 BC`, not `0001-01-01 BCT00:00:00`) (#125).
+- Keep a Visual Explain `table` attribute whole when it contains more than one
+  `@`, instead of splitting it into a wrong relation and index (#118).
 
 ## [2.0.1] - 2026-12-15
 

@@ -162,12 +162,13 @@ pub fn decode(ty: &Type, raw: &[u8]) -> DecodeResult {
         Type::TIMESTAMPTZ => {
             need(raw, 8, "timestamptz")?;
             let micros = be_i64(raw, 0);
-            let mut timestamp = format_timestamp(micros);
             // Finite wire values are UTC; the infinity literals have no zone.
-            if !matches!(micros, i64::MIN | i64::MAX) {
-                timestamp.push('Z');
-            }
-            Value::String(timestamp)
+            let zone = if matches!(micros, i64::MIN | i64::MAX) {
+                ""
+            } else {
+                "Z"
+            };
+            Value::String(format_timestamp_with_zone(micros, zone))
         }
         Type::INTERVAL => {
             need(raw, 16, "interval")?;
@@ -472,12 +473,23 @@ fn format_date(days: i64) -> String {
     if days == i32::MIN as i64 {
         return "-infinity".into();
     }
+    let (date, bc) = date_parts(days);
+    if bc {
+        format!("{date} BC")
+    } else {
+        date
+    }
+}
+
+/// The calendar date of a finite day count, and whether it is before the common
+/// era. The era marker is left to the caller, which places it after the whole value.
+fn date_parts(days: i64) -> (String, bool) {
     let (y, m, d) = civil_from_days(days + 10_957);
     if y > 0 {
-        format!("{y:04}-{m:02}-{d:02}")
+        (format!("{y:04}-{m:02}-{d:02}"), false)
     } else {
         // PostgreSQL has no year 0: 1 BC is astronomical year 0.
-        format!("{:04}-{m:02}-{d:02} BC", 1 - y)
+        (format!("{:04}-{m:02}-{d:02}", 1 - y), true)
     }
 }
 
@@ -492,6 +504,12 @@ fn format_time(micros: i64) -> String {
 }
 
 fn format_timestamp(micros: i64) -> String {
+    format_timestamp_with_zone(micros, "")
+}
+
+/// Formats a timestamp followed by `zone` (`"Z"` for `TIMESTAMPTZ`). The era
+/// marker of a year before the common era goes last, after the time and the zone.
+fn format_timestamp_with_zone(micros: i64, zone: &str) -> String {
     if micros == i64::MAX {
         return "infinity".into();
     }
@@ -500,7 +518,9 @@ fn format_timestamp(micros: i64) -> String {
     }
     let days = micros.div_euclid(86_400_000_000);
     let rest = micros.rem_euclid(86_400_000_000);
-    format!("{}T{}", format_date(days), format_time(rest))
+    let (date, bc) = date_parts(days);
+    let era = if bc { " BC" } else { "" };
+    format!("{date}T{}{zone}{era}", format_time(rest))
 }
 
 fn format_offset(seconds: i64) -> String {

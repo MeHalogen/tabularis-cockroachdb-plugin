@@ -192,6 +192,37 @@ fn dates_and_timestamps_are_iso() {
 }
 
 #[test]
+fn bc_timestamps_keep_the_era_after_the_time_and_zone() {
+    let day = 86_400_000_000i64;
+    let ts = |micros: i64| decode(&Type::TIMESTAMP, &micros.to_be_bytes()).unwrap();
+    let tz = |micros: i64| decode(&Type::TIMESTAMPTZ, &micros.to_be_bytes()).unwrap();
+    // 1 January 1 BC at midnight, the value from the issue.
+    assert_eq!(ts(-730_485 * day), json!("0001-01-01T00:00:00 BC"));
+    assert_eq!(tz(-730_485 * day), json!("0001-01-01T00:00:00Z BC"));
+    // The last second of 1 BC and the first of 1 AD (there is no year 0).
+    assert_eq!(
+        ts(-730_119 * day - 1),
+        json!("0001-12-31T23:59:59.999999 BC")
+    );
+    assert_eq!(ts(-730_119 * day), json!("0001-01-01T00:00:00"));
+    // Fractional seconds and a time of day survive.
+    assert_eq!(
+        tz(-730_485 * day + 45_296_500_000),
+        json!("0001-01-01T12:34:56.5Z BC")
+    );
+    // The era of a plain DATE is unchanged.
+    assert_eq!(
+        decode(&Type::DATE, &(-730_485i32).to_be_bytes()).unwrap(),
+        json!("0001-01-01 BC")
+    );
+    // Dates in the common era and the infinity sentinels are unchanged.
+    assert_eq!(ts(0), json!("2000-01-01T00:00:00"));
+    assert_eq!(tz(0), json!("2000-01-01T00:00:00Z"));
+    assert_eq!(ts(i64::MAX), json!("infinity"));
+    assert_eq!(tz(i64::MIN), json!("-infinity"));
+}
+
+#[test]
 fn timestamptz_infinity_has_no_zone_suffix() {
     for (micros, expected) in [(i64::MAX, "infinity"), (i64::MIN, "-infinity")] {
         assert_eq!(

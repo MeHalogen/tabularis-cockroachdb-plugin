@@ -338,10 +338,9 @@ PR titles must follow [Conventional Commits](https://www.conventionalcommits.org
 change). CI enforces this on every PR. Add a `BREAKING CHANGE:` footer to the
 PR description for breaking changes that don't fit in the title.
 
-Every PR also needs exactly one `prerelease:alpha`, `prerelease:beta`,
-`prerelease:rc`, or `prerelease:stable` label, so CI knows which release
-channel to target when it suggests the next version. Use `prerelease:stable`
-for normal changes; `alpha`, `beta` or `rc` are for preview builds of the next
+Version suggestions use the `stable` release channel by default, so no
+prerelease label is needed for normal changes. Add `prerelease:alpha`,
+`prerelease:beta`, or `prerelease:rc` to target a preview build of the next
 version.
 
 | PR title type | Version impact |

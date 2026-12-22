@@ -11,6 +11,8 @@ release workflow publishes that section as the GitHub release notes.
 
 ### Fixed
 
+- Connect to the database named exactly as given. Surrounding spaces were
+  trimmed, so `" db "` silently reached `db` when both existed (#134).
 - Put the `BC` era after the time and zone of `TIMESTAMP` and `TIMESTAMPTZ`
   values before the common era, instead of inside the date-time separator
   (`0001-01-01T00:00:00 BC`, not `0001-01-01 BCT00:00:00`) (#125).

@@ -9,6 +9,12 @@ release workflow publishes that section as the GitHub release notes.
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-22
+
+### Changed
+
+- Update Tokio to 1.54.2 and rustls to 0.23.49 (#121, #122).
+
 ### Fixed
 
 - Connect to the database named exactly as given. Surrounding spaces were
